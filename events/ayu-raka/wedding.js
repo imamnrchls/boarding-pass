@@ -56,5 +56,8 @@ export default {
   music: '',
   // Boarding Pass: Web app URL dari apps-script.gs (berakhiran /exec). Kosong + demo → tersimpan di perangkat.
   rsvpEndpoint: '',
+  // Opsional: ucapan + RSVP bersama lewat buku tamu Lembar Kabar (dipakai bila demo: false; menggantikan rsvpEndpoint).
+  // Salin nilainya dari dasbor buku tamu: Pengaturan > Integrasi undangan. slug bawaannya `id`; appUrl opsional.
+  // guestbook: { url: 'https://PROYEK.supabase.co', anonKey: 'ANON_KEY', slug: 'ayu-raka', appUrl: 'https://bukutamu.lembarkabar.web.id' },
   demo: true,
 }

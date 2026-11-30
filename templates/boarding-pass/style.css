@@ -629,3 +629,14 @@ body.motion .closing.in .closing-plane { animation: takeoff 1.6s ease-in forward
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Shared guestbook: check-in QR card (boarding stub) */
+.checkin-card { display: flex; align-items: center; gap: 1rem; max-width: var(--maxw); margin: 1rem auto 0; padding: .9rem 1rem; background: var(--ticket); border: var(--perforation); border-radius: var(--radius); text-align: left; }
+.ci-qr { flex: none; width: 112px; height: 112px; border-radius: 6px; box-shadow: 0 0 0 1px rgba(0,0,0,.12); }
+.ci-text { display: grid; gap: .25rem; min-width: 0; }
+.ci-text strong { font: 600 .72rem/1.2 var(--font-data); letter-spacing: .12em; color: var(--primary-text); }
+.ci-code { font: 600 1.2rem/1.2 var(--font-data); letter-spacing: .18em; color: var(--ink); overflow-wrap: anywhere; }
+.ci-text p { font-size: .85rem; line-height: 1.4; color: var(--ink-muted); }
+@media (max-width: 359px) { .checkin-card { flex-direction: column; text-align: center; } }
+/* The guestbook has no "Masih ragu": the manifest shows two cells across the full width. */
+.tally-cells:has(.m[hidden]) { grid-template-columns: repeat(2, 1fr); }

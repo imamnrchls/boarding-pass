@@ -1,4 +1,4 @@
-import { access, cp, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 
 const [event = 'ayu-raka'] = process.argv.slice(2)
 if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(event)) throw new Error('Use a lowercase event slug.')
@@ -15,6 +15,8 @@ for (const file of ['style.css', 'invitation.js']) {
   await cp(from(site + file), to('templates/boarding-pass/' + file))
 }
 await cp(from(site + 'assets/'), to('templates/boarding-pass/assets/'), { recursive: true })
+await mkdir(to('vendor/'), { recursive: true })
+for (const file of ['guestbook-client.js', 'qrcode.mjs']) await cp(from('./vendor/' + file), to('vendor/' + file))
 await cp(from(eventPath + 'wedding.js'), to('wedding.js'))
 await cp(from(eventPath + 'assets/'), to('assets/'), { recursive: true })
 

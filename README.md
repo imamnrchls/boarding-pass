@@ -21,6 +21,20 @@ Buka http://localhost:8000/?to=Ibu%20Dewi. Nama tamu dari `?to` hanya untuk sapa
 - `apps-script.gs` — backend RSVP & ucapan di Google Sheets.
 - `docs/` — audit codebase dan spec aset grafis.
 
+## Integrasi Buku Tamu Lembar Kabar
+
+Dengan blok `guestbook`, ucapan dan RSVP tersimpan di buku tamu acara (Supabase), sehingga semua tamu melihat daftar yang sama, mempelai bisa memoderasi dan mengekspornya, dan tamu yang datang bisa check-in di kiosk dengan QR. Blok ini ditaruh di `events/<slug>/wedding.js` dan dipakai bila `demo: false`; ia menggantikan `rsvpEndpoint`. Bila kosong, perilaku lama (penyimpanan lokal atau Google Apps Script) tidak berubah.
+
+```js
+guestbook: { url: "https://PROYEK.supabase.co", anonKey: "ANON_KEY", slug: "ayu-raka", appUrl: "https://bukutamu.lembarkabar.web.id" }
+```
+
+Salin nilainya dari dasbor buku tamu, **Pengaturan > Integrasi undangan**. Acara perlu fitur `embed` (dan `rsvp` untuk konfirmasi kehadiran). `anonKey` adalah kunci publik Supabase yang memang boleh tampil di halaman. `slug` bawaannya `id` di `wedding.js`. Isi `appUrl` agar QR memuat tautan `/<slug>/u/<kode>`.
+
+- **Tautan personal**: bila `?to=` berbentuk kode tamu (6 atau 8 karakter; tab *QR undangan* di dasbor), sampul menyapa tamu dengan namanya, nama terisi otomatis, jumlah tamu dibatasi jatahnya, ucapan ditautkan ke kodenya, dan muncul kartu **Kode check-in** berisi QR untuk meja penerima tamu (hanya bila paket acara menyertakan QR). Kode tak dikenal dan nama biasa disapa seperti biasa.
+- Di mode ini ucapan wajib diisi, pilihan "Masih Ragu" disembunyikan (buku tamu hanya mengenal hadir atau tidak hadir; rekap manifest ikut menampilkan dua kolom), dan daftar ucapan menyegarkan diri tiap 30 detik. Bila acara belum mulai, sudah selesai, diarsipkan, atau fiturnya mati, formulir diganti kalimat singkat.
+- Halaman harus dibuka lewat `http(s)` (bukan `file://`). Berkas di `vendor/` (`guestbook-client.js`, `qrcode.mjs`) adalah salinan tanpa perubahan yang disalin `build.mjs` ke `dist/`; jangan diedit. Daftar ucapan menampilkan 50 terbaru.
+
 ## Undangan baru
 
 1. Salin `events/ayu-raka/` ke slug baru, ubah `wedding.js`, ganti isi `assets/`. Data contoh fiktif.
