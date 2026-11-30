@@ -66,7 +66,12 @@ for (const heading of document.querySelectorAll('.cover-names, .closing-names'))
   if (parts.length === 2) heading.replaceChildren(parts[0] + ' ', el('span', { class: 'amp', text: '&' }), ' ' + parts[1])
 }
 
-const guest = (new URLSearchParams(location.search).get('to') || '').replace(/\s+/g, ' ').trim().slice(0, 80)
+const rawGuest = (new URLSearchParams(location.search).get('to') || '').replace(/\s+/g, ' ').trim().slice(0, 80)
+const guestbook = !wedding.demo && wedding.guestbook?.url && wedding.guestbook.anonKey ? wedding.guestbook : null
+// With a guestbook, a value shaped like an invite code is looked up first so the page never greets "K7M2QX9P".
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+const inviteCode = guestbook && new RegExp(`^(?:[${CODE_ALPHABET}]{6}|[${CODE_ALPHABET}]{8})$`, 'i').test(rawGuest) ? rawGuest.toUpperCase() : null
+const guest = inviteCode ? '' : rawGuest
 if (guest) $('guest').textContent = guest
 setText('[data-guest]', guest || 'Tamu Undangan')
 
@@ -445,9 +450,10 @@ function showStamp(animate) {
 }
 try { if (localStorage.getItem(doneKey)) showStamp(false) } catch {}
 
+let rsvpOff = false // guestbook event without the RSVP feature: no attendance, no party size
 const syncGuests = () => {
   const att = form.elements.att.value
-  $('guests-field').hidden = att === 'n'
+  $('guests-field').hidden = rsvpOff || att === 'n'
 }
 form.addEventListener('change', syncGuests)
 const syncCount = () => { $('msg-len').textContent = form.elements.msg.value.length }
@@ -464,7 +470,190 @@ function validate() {
   return name && att ? { name, att } : null
 }
 
-if (!endpoint && !wedding.demo) {
+/* ---------- shared guestbook (Lembar Kabar) ----------
+   Optional. With a `guestbook` block in wedding.js (and demo: false) the check-in form writes to the shared
+   guestbook instead of Apps Script: one list for every guest, moderation and export for the couple, and a
+   check-in QR for the kiosk. The guestbook only knows hadir / tidak hadir, so "Masih ragu" is hidden. */
+const GB_PAGE = 50
+const GB_POLL = 30000
+const GB_CLOSED = {
+  event_not_started: 'Buku tamu belum dibuka. Silakan kembali lagi nanti.',
+  event_ended: 'Acara telah selesai dan konfirmasi tidak lagi diterima. Terima kasih atas doa Anda.',
+  event_archived: 'Buku tamu telah ditutup. Terima kasih atas doa dan ucapan Anda.',
+  feature_off: 'Formulir konfirmasi belum tersedia untuk undangan ini.',
+  event_not_found: 'Buku tamu untuk undangan ini belum tersedia.',
+}
+async function startGuestbook({ url, anonKey, slug = wedding.id, appUrl }) {
+  const ticket = form.closest('.ticket')
+  const closed = $('reply-closed')
+  const unavailable = (message) => {
+    ticket.hidden = true
+    closed.textContent = message
+    closed.hidden = false
+  }
+  let gb
+  try {
+    gb = (await import('../../vendor/guestbook-client.js')).createGuestbook({ url, anonKey, slug })
+  } catch {
+    return unavailable('Formulir konfirmasi belum tersedia.')
+  }
+  let code = null
+  let rsvp = false
+  let sending = false
+  let watching = false
+
+  const greet = (name) => {
+    $('guest').textContent = name
+    setText('[data-guest]', name)
+    form.elements.name.value = name.slice(0, 60)
+  }
+  const toLog = (items) => items.map((item) => ({ name: item.name, att: { hadir: 'y', tidak: 'n' }[item.attendance] || '', msg: item.body, ts: Date.parse(item.createdAt) || Date.now() }))
+  async function refresh() {
+    const [page, summary] = await Promise.allSettled([gb.listMessages({ limit: GB_PAGE }), gb.getSummary()])
+    if (page.status !== 'fulfilled') return
+    renderLog({ wishes: toLog(page.value.items), counts: rsvp && summary.status === 'fulfilled' ? { y: summary.value.hadir, m: 0, n: summary.value.tidak } : undefined })
+  }
+
+  async function showCheckin(guestInfo) {
+    try {
+      const { default: qrcode } = await import('../../vendor/qrcode.mjs')
+      // The kiosk scanner accepts the raw code or a /<slug>/u/<code> link; a link needs the guestbook site's address.
+      const qr = qrcode(0, 'M')
+      qr.addData(appUrl ? appUrl.replace(/\/+$/, '') + '/' + slug + '/u/' + code : code)
+      qr.make()
+      const size = qr.getModuleCount()
+      const quiet = 4
+      const ns = 'http://www.w3.org/2000/svg'
+      const svg = document.createElementNS(ns, 'svg')
+      svg.setAttribute('class', 'ci-qr')
+      svg.setAttribute('viewBox', `0 0 ${size + quiet * 2} ${size + quiet * 2}`)
+      svg.setAttribute('shape-rendering', 'crispEdges')
+      svg.setAttribute('role', 'img')
+      svg.setAttribute('aria-label', 'Kode QR check-in untuk ' + guestInfo.name)
+      const back = document.createElementNS(ns, 'rect')
+      back.setAttribute('width', '100%')
+      back.setAttribute('height', '100%')
+      back.setAttribute('fill', '#fff')
+      const dots = document.createElementNS(ns, 'path')
+      let d = ''
+      for (let row = 0; row < size; row++) for (let col = 0; col < size; col++) if (qr.isDark(row, col)) d += `M${col + quiet} ${row + quiet}h1v1h-1z`
+      dots.setAttribute('d', d)
+      dots.setAttribute('fill', '#1d2433')
+      svg.append(back, dots)
+      ticket.after(el('aside', { class: 'checkin-card', id: 'checkin-card', 'aria-labelledby': 'ci-title' }, svg,
+        el('div', { class: 'ci-text' },
+          el('strong', { id: 'ci-title', text: 'KODE CHECK-IN' }),
+          el('span', { class: 'ci-code', text: code }),
+          el('p', { text: 'Tunjukkan kode ini kepada penerima tamu di lokasi acara.' }))))
+    } catch { /* the card is a convenience; the form still works */ }
+  }
+
+  function guestOptions(max, chosen) {
+    const top = Math.min(max, 20)
+    const select = form.elements.guests
+    select.replaceChildren(...Array.from({ length: top }, (_, i) => el('option', { text: String(i + 1) })))
+    select.value = String(Math.min(Math.max(chosen || 1, 1), top))
+    $('guests-field').querySelector('.caption').textContent = 'Jumlah tamu (1–' + top + ')'
+  }
+
+  // Refresh while the section is on screen, never while it is hidden.
+  function watch() {
+    if (watching) return
+    watching = true
+    let visible = typeof IntersectionObserver !== 'function'
+    setInterval(() => { if (visible && !document.hidden) refresh() }, GB_POLL)
+    if (!visible) new IntersectionObserver(([entry]) => { visible = entry.isIntersecting }).observe($('checkin'))
+  }
+
+  async function boot() {
+    const [event, found] = await Promise.allSettled([gb.getEvent(), inviteCode ? gb.getGuest(inviteCode) : null])
+    if (event.status === 'rejected') return unavailable(event.reason?.message || 'Terjadi kendala. Muat ulang halaman ini sebentar lagi.')
+    const info = event.value
+    if (!info) return unavailable(GB_CLOSED.event_not_found)
+    const known = found.status === 'fulfilled' ? found.value : null
+    if (known) {
+      code = inviteCode
+      greet(known.name)
+    }
+    if (info.state !== 'active' || info.features?.embed === false) {
+      return unavailable(GB_CLOSED[info.state === 'active' ? 'feature_off' : 'event_' + info.state] || GB_CLOSED.feature_off)
+    }
+    rsvp = Boolean(info.features?.rsvp)
+    rsvpOff = !rsvp
+    form.querySelector('.choice-m').hidden = true
+    form.querySelector('fieldset').hidden = !rsvp
+    form.elements.att.forEach((radio) => { radio.required = rsvp })
+    guestOptions(known?.maxPax > 0 ? known.maxPax : 5, known?.rsvpPax)
+    if (rsvp && known?.rsvpStatus) form.elements.att.value = known.rsvpStatus === 'hadir' ? 'y' : 'n'
+    syncGuests()
+    // A wish is required in the guestbook.
+    form.elements.msg.required = true
+    form.querySelector('.msg-field .caption').textContent = 'Ucapan & doa'
+    document.querySelector('.tally-cells .m').hidden = true
+    await refresh()
+    // Kartu QR hanya untuk paket yang menyertakan QR undangan (fitur `qr` di buku tamu).
+    if (known && info.features?.qr !== false) showCheckin(known)
+    watch()
+  }
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    if (sending || send.disabled) return
+    if (form.elements.website.value) return // honeypot: silently ignore bots
+    const name = form.elements.name.value.trim()
+    const att = rsvp ? form.elements.att.value : ''
+    const wish = form.elements.msg.value.trim()
+    $('e-name').hidden = Boolean(name)
+    $('e-att').hidden = !rsvp || Boolean(att)
+    form.elements.name.setAttribute('aria-invalid', String(!name))
+    if (!name) return form.elements.name.focus()
+    if (rsvp && !att) return form.querySelector('input[name="att"]').focus()
+    if (!wish) {
+      status.className = 'status error'
+      status.textContent = 'Ucapan wajib diisi.'
+      return form.elements.msg.focus()
+    }
+    sending = true
+    send.disabled = true
+    status.className = 'status'
+    status.textContent = 'Mengirim…'
+    try {
+      // Retrying the same content reuses the client's idempotency key, so a lost response never doubles a wish.
+      const result = await gb.submit({
+        name, wish, code,
+        attendance: rsvp ? { y: 'hadir', n: 'tidak' }[att] : null,
+        pax: rsvp && att === 'y' ? Number(form.elements.guests.value) || 1 : null,
+      })
+      try { localStorage.setItem(doneKey, '1') } catch {}
+      status.className = 'status ok'
+      status.textContent = 'Terima kasih, konfirmasi Anda sudah kami terima.' + (result.awaitingModeration ? ' Ucapan Anda akan tampil setelah ditinjau oleh kedua mempelai.' : '')
+      form.elements.msg.value = ''
+      syncCount()
+      showStamp(true)
+      refresh()
+    } catch (error) {
+      status.className = 'status error'
+      if (error.reason !== 'event_not_found' && GB_CLOSED[error.reason]) {
+        unavailable(GB_CLOSED[error.reason])
+        status.textContent = ''
+      } else if (error.reason === 'invalid_code') {
+        code = null
+        $('checkin-card')?.remove()
+        status.textContent = error.message + ' Silakan kirim sekali lagi.'
+      } else {
+        status.textContent = error.message || 'Gagal mengirim, coba lagi.'
+      }
+    } finally {
+      sending = false
+      send.disabled = false
+    }
+  })
+
+  boot()
+}
+
+if (guestbook) startGuestbook(guestbook)
+else if (!endpoint && !wedding.demo) {
   form.closest('.ticket').hidden = true
   $('reply-closed').hidden = false
 } else {
