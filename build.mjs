@@ -14,9 +14,15 @@ await rm(output, { recursive: true, force: true })
 for (const file of ['style.css', 'invitation.js']) {
   await cp(from(site + file), to('templates/boarding-pass/' + file))
 }
+// Optional projector wish screen, served at /layar (see README).
+if (await exists(from(site + 'layar.html'))) {
+  await mkdir(to('layar/'), { recursive: true })
+  await cp(from(site + 'layar.html'), to('layar/index.html'))
+  for (const file of ['layar.css', 'layar.js']) await cp(from(site + file), to('templates/boarding-pass/' + file))
+}
 await cp(from(site + 'assets/'), to('templates/boarding-pass/assets/'), { recursive: true })
 await mkdir(to('vendor/'), { recursive: true })
-for (const file of ['guestbook-client.js', 'qrcode.mjs']) await cp(from('./vendor/' + file), to('vendor/' + file))
+for (const file of ['guestbook-client.js', 'guestbook-layar.js', 'qrcode.mjs']) await cp(from('./vendor/' + file), to('vendor/' + file))
 await cp(from(eventPath + 'wedding.js'), to('wedding.js'))
 await cp(from(eventPath + 'assets/'), to('assets/'), { recursive: true })
 
