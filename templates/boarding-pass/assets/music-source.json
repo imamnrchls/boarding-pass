@@ -1,0 +1,13 @@
+{
+  "title": "Goldberg Variations, BWV 988 - Variatio 8",
+  "composer": "J. S. Bach (public domain)",
+  "piano": "Kimiko Ishizaka",
+  "project": "https://opengoldbergvariations.org/",
+  "recording": "https://archive.org/details/OpenGoldbergVariations",
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "evidence": "https://archive.org/metadata/OpenGoldbergVariations",
+  "source": "https://archive.org/download/OpenGoldbergVariations/Kimiko%20Ishizaka%20-%20J.S.%20Bach-%20-Open-%20Goldberg%20Variations%2C%20BWV%20988%20%28Piano%29%20-%2009%20Variatio%208%20a%202%20Clav..mp3",
+  "sourceSHA256": "54fa439e77f6d33a823bf703dbce469c2dc34d4921c370f532f86c3161b301f8",
+  "edits": "Full recording, 1.4 s fade-in, MP3 128 kbps, looped during playback",
+  "sha256": "cd4d8ae33f5adb1093decab5cc7e4ea98e8b972f423df6ce9c67239f9ac5eba1"
+}
